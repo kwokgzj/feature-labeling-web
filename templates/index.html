@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像特征数据标注</title>
+    <link href="static/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="static/fancybox.css">
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<div class="loading-overlay">
+    <div class="spinner-border text-primary loading-spinner" role="status">
+        <span class="visually-hidden">Loading...</span>
+    </div>
+</div>
+<div class="main-container">
+    <h2 class="text-center mb-2">Revopoint 图像特征处理<span style="font-size: 12px;vertical-align: top">beta</span></h2>
+
+    <div class="form-group">
+        <label for="directorySelect">目录：</label>
+        <select id="directorySelect" class="form-select">
+            <option value="">选择目录...</option>
+        </select>
+    </div>
+    <!-- 在 .btn-group 之前添加以下按钮组 -->
+    <div class="btn-group d-flex justify-content-center gap-2 mb-3">
+        <input type="file" id="imageUpload" style="display: none" accept="image/*">
+        <button class="btn btn-secondary" onclick="refreshDatabase()">刷新数据库</button>
+        <button class="btn btn-primary" onclick="document.getElementById('imageUpload').click()">上传图片</button>
+        <button class="btn btn-info" onclick="detectObject()">检测主体</button>
+        <button class="btn btn-warning" onclick="cropObject()">裁剪主体</button>
+        <button class="btn btn-success" onclick="aiRecognize()">AI识别</button>
+    </div>
+
+    <div class="annotation-area">
+        <div class="image-area">
+            <div class="image-container">
+                <div class="opa-btn-group">
+                    <button id="showGrayImage" class="btn btn-primary btn-sm gray-btn " onclick="showGrayImage()">
+                        灰度图
+                    </button>
+                    <button style="display: none" id="showOriginalImage" class="btn btn-primary btn-sm reset-gray-btn "
+                            onclick="showOriginalImage()">原图
+                    </button>
+                    <button class="btn btn-danger btn-sm delete-btn " onclick="deleteImage()">删除图片</button>
+                </div>
+
+                <img crossOrigin="anonymous" id="mainImage" src="" alt="预览图">
+                <canvas style="width: 0;" id="mainGrayImage" alt="灰度预览图"></canvas>
+            </div>
+        </div>
+
+        <div class="form-area">
+            <form id="annotationForm">
+                <div class="form-group">
+                    <label>文件名：（ 更新时间：<span id="update_time"></span>）</label>
+                    <p id="filename"></p>
+                </div>
+                <div class="form-group">
+                    <label>分类：</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="category" value="0"> 0活体人脸</label>
+                        <label><input type="radio" name="category" value="1"> 1活体人体</label>
+                        <label><input type="radio" name="category" value="3"> 3一般物品</label>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>几何特征：</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="features" value="0"> 0不明显</label>
+                        <label><input type="radio" name="features" value="1"> 1显著但有歧义</label>
+                        <label><input type="radio" name="features" value="2"> 2非常显著</label>
+                    </div>
+                </div>
+
+                <!--                <div class="form-group">-->
+                <!--                    <label>几何特征明显程度 (0-10)：</label>-->
+                <!--                    <div class="range-container">-->
+                <!--                        <input type="range" class="form-range" name="featuresScore" min="0" max="10" value="0">-->
+                <!--                        <span class="range-value" id="featuresScoreValue">0</span>-->
+                <!--                    </div>-->
+                <!--                </div>-->
+
+                <div class="form-group">
+                    <label>材质：</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="material" value="0"> 0反光</label>
+                        <label><input type="radio" name="material" value="1"> 1漫反射</label>
+                        <label><input type="radio" name="material" value="3"> 3透明(&gt;50%)</label>
+                    </div>
+                </div>
+
+
+                <div class="form-group">
+                    <label>表面颜色：</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="color" value="0"> 0深黑</label>
+                        <label><input type="radio" name="color" value="4"> 4深灰</label>
+                        <label><input type="radio" name="color" value="1"> 1浅色</label>
+                        <label><input type="radio" name="color" value="3"> 3暖色</label>
+                        <div class="temp-bar"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>深度相机曝光百分比(1-100)：</label>
+                    <div class="range-container">
+                        <input type="range" class="form-range" name="deepCamExposure" min="1" max="100" value="1">
+                        <span class="range-value" id="deepCamExposureValue">1</span>
+                    </div>
+                    <div id="exposureRange">当前推荐区间: 未选择</div>
+                </div>
+
+                <div class="form-group">
+                    <label>标记点：</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="marker" value="0"> 0无标记点</label>
+                        <label><input type="radio" name="marker" value="1"> 1有标记点</label>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="btn-group d-flex justify-content-center gap-2">
+        <button class="btn btn-secondary" onclick="previousImage()">上一个</button>
+        <button class="btn btn-secondary" onclick="nextImage()">下一个</button>
+        <button class="btn btn-primary" onclick="saveAndNext()">保存并下一个（ctrl+s）</button>
+    </div>
+
+
+    <div class="gallery" id="imageGallery">
+        <div class="gallery-inner" id="galleryInner"></div>
+    </div>
+
+    <div class="alert-overlay" id="alertOverlay"></div>
+    <div class="simple-alert" id="alertBox">
+        <div class="alert-title" id="alertTitle">提示</div>
+        <div class="alert-content" id="alertContent"></div>
+        <div class="alert-buttons" id="alertButtons"></div>
+    </div>
+
+</div>
+
+<script src="static/jquery-3.6.0.min.js"></script>
+<script src="static/fancybox.umd.js"></script>
+<script src="static/bootstrap.bundle.min.js"></script>
+<script src="static/alert.js"></script>
+<script src="static/main.js"></script>
+
+</body>
+</html>
